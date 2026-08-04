@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AiQuery;
 use App\Http\Requests\AiQueryRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use OpenAI\Laravel\Facades\OpenAI;
 use PHPSQLParser\PHPSQLParser;
 use Exception;
@@ -57,18 +58,34 @@ class AiAssistantController extends Controller
         $sqlQuery = null;
 
         try {
-            // 2. Call OpenAI API enforcing JSON output
-            $response = OpenAI::chat()->create([
-                'model' => 'gpt-3.5-turbo',
+            // 2. Call Groq API enforcing JSON output
+            $apiKey = env('GROQ_API_KEY');
+            if (empty($apiKey)) {
+                throw new Exception("GROQ_API_KEY is not configured.");
+            }
+
+            $url = "https://api.groq.com/openai/v1/chat/completions";
+
+            $response = Http::withHeaders([
+                'Content-Type' => 'application/json',
+                'Authorization' => "Bearer {$apiKey}",
+            ])->post($url, [
+                'model' => 'llama-3.3-70b-versatile',
                 'messages' => [
-                    ['role' => 'system', 'content' => $schemaContext],
-                    ['role' => 'user', 'content' => $userQuery]
+                    [
+                        'role' => 'user',
+                        'content' => $schemaContext . "\n\nUser Question: " . $userQuery
+                    ]
                 ],
                 'temperature' => 0.1,
                 'response_format' => ['type' => 'json_object']
             ]);
 
-            $content = $response->choices[0]->message->content;
+            if (!$response->successful()) {
+                throw new Exception("Groq API Error: " . $response->body());
+            }
+
+            $content = $response->json('choices.0.message.content');
             $json = json_decode($content, true);
 
             if (!$json || !isset($json['sql']) || !isset($json['interpretation'])) {
@@ -145,10 +162,9 @@ class AiAssistantController extends Controller
             // 5. Log the query
             AiQuery::create([
                 'user_id' => $user->id,
-                'natural_language_query' => $userQuery,
+                'question' => $userQuery,
                 'generated_sql' => $sqlQuery,
-                'execution_time_ms' => 0, 
-                'is_successful' => true,
+                'was_blocked' => false,
                 'row_count' => count($results)
             ]);
 
@@ -164,10 +180,10 @@ class AiAssistantController extends Controller
             
             AiQuery::create([
                 'user_id' => $user->id,
-                'natural_language_query' => $userQuery,
+                'question' => $userQuery,
                 'generated_sql' => $sqlQuery ?? null,
-                'error_message' => $e->getMessage(),
-                'is_successful' => false
+                'was_blocked' => true,
+                'block_reason' => mb_substr($e->getMessage(), 0, 255)
             ]);
 
             return response()->json([

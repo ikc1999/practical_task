@@ -20,6 +20,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::apiResource('tasks', TaskController::class);
     Route::apiResource('invoices', InvoiceController::class);
     Route::apiResource('estimates', EstimateController::class);
+    
+    // Exports
+    Route::post('exports/{entity}', [\App\Http\Controllers\Api\ExportController::class, 'initiate']);
+    Route::get('exports/{entity}/status', [\App\Http\Controllers\Api\ExportController::class, 'status']);
+    Route::get('exports/{entity}/download', [\App\Http\Controllers\Api\ExportController::class, 'download']);
+    
     Route::post('ai/query', [AiAssistantController::class, 'query']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });
