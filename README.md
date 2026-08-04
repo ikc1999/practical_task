@@ -36,5 +36,3 @@ The security model operates on a defense-in-depth strategy:
 2. **Authorization:** Uses a combination of application-level RBAC (via Spatie) and database-level Row-Level Security (RLS) in PostgreSQL to ensure users can never access data outside their clearance.
 3. **AI Execution Sandboxing:** The AI Assistant uses strict AST (Abstract Syntax Tree) parsing to guarantee no DML/DDL operations are passed. Furthermore, AI queries run under a restricted `ai_readonly` database role with a strict 5-second statement timeout, ensuring the system remains protected from SQL injection or malicious prompt engineering.
 
-**What I would do next with another four hours:**
-With another four hours, I would refine the LLM prompt engineering to safely handle more complex analytical queries (like SUM and GROUP BY aggregations). I would also polish the Next.js frontend with better loading skeletons and error boundaries, and integrate a Redis caching layer to speed up identical AI queries and dashboard statistics.
